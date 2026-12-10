@@ -1,0 +1,45 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.vault-password
+credentials.json
+
+# Ansible
+*.retry
+.vault_pass
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# IDE and operating system
+.DS_Store
+.idea/
+.vscode/
+
+# Temporary files
+tmp/
+temp/
