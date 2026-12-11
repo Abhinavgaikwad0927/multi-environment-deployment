@@ -1,8 +1,10 @@
+
 # Terraform
 **/.terraform/*
 *.tfstate
 *.tfstate.*
 *.tfplan
+*.tfplan.*
 *.tfvars
 *.tfvars.json
 crash.log
@@ -12,6 +14,14 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
+# Account-specific backend configuration
+**/backend.tf
+
+# Preserve Terraform lock files and examples
+!**/.terraform.lock.hcl
+!**/terraform.tfvars.example
+!**/backend.tf.example
+
 # Credentials and secrets
 .env
 .env.*
@@ -19,6 +29,7 @@ override.tf.json
 *.pem
 *.key
 *.p12
+*.secret
 *.vault-password
 credentials.json
 
@@ -43,3 +54,4 @@ venv/
 # Temporary files
 tmp/
 temp/
+

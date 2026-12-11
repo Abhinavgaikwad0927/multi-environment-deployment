@@ -1,0 +1,11 @@
+
+terraform {
+  backend "s3" {
+    bucket       = "multi-environment-deployment-tfstate-559137157049"
+    key          = "ENVIRONMENT/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+

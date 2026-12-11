@@ -1,0 +1,5 @@
+
+aws_region   = "ap-south-1"
+project_name = "multi-environment-deployment"
+owner        = "Abhinav Gaikwad"
+
