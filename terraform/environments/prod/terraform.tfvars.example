@@ -1,0 +1,36 @@
+
+aws_region   = "ap-south-1"
+project_name = "multi-environment-deployment"
+owner        = "Abhinav Gaikwad"
+
+vpc_cidr = "10.30.0.0/16"
+
+availability_zones = [
+  "ap-south-1a",
+  "ap-south-1b"
+]
+
+instance_type    = "t3.small"
+root_volume_size = 20
+
+ami_id = null
+
+ecr_repository_name = "multi-environment-deployment-app"
+
+# Keep disabled until production bootstrap is ready.
+enable_production_capacity = false
+
+min_size         = 2
+desired_capacity = 2
+max_size         = 4
+
+enable_cpu_scaling = true
+cpu_target_value   = 60
+
+enable_detailed_monitoring = false
+
+enable_https    = false
+certificate_arn = null
+
+enable_alb_deletion_protection = false
+
