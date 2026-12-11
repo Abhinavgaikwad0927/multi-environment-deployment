@@ -1,0 +1,10 @@
+
+aws_region   = "ap-south-1"
+project_name = "multi-environment-deployment"
+owner        = "Abhinav Gaikwad"
+
+repository_name = "multi-environment-deployment-app"
+
+scan_on_push                  = true
+untagged_image_retention_days = 7
+
