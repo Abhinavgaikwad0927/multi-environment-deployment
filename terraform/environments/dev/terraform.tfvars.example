@@ -1,0 +1,23 @@
+
+aws_region   = "ap-south-1"
+project_name = "multi-environment-deployment"
+owner        = "Abhinav Gaikwad"
+
+vpc_cidr           = "10.10.0.0/16"
+public_subnet_cidr = "10.10.1.0/24"
+availability_zone  = "ap-south-1a"
+
+instance_type    = "t3.micro"
+root_volume_size = 10
+
+ami_id = null
+
+enable_ssh = false
+key_name   = null
+
+admin_cidr = "192.0.2.1/32"
+
+ecr_repository_name = "multi-environment-deployment-app"
+
+enable_detailed_monitoring = false
+
