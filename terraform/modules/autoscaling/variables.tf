@@ -99,14 +99,19 @@ variable "desired_capacity" {
   }
 }
 
+
 variable "max_size" {
-  description = "Maximum number of EC2 instances"
+  description = "Maximum Auto Scaling Group capacity"
   type        = number
   default     = 4
 
   validation {
-    condition     = var.max_size >= 1 && floor(var.max_size) == var.max_size
-    error_message = "Maximum capacity must be a positive integer."
+    condition = (
+      var.max_size >= 0 &&
+      floor(var.max_size) == var.max_size
+    )
+
+    error_message = "Maximum capacity must be a non-negative integer."
   }
 }
 

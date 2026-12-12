@@ -96,10 +96,8 @@ variable "ingress_rules" {
   validation {
     condition = alltrue([
       for rule in values(var.ingress_rules) :
-      try(
-        rule.cidr_ipv4 == null ||
-        cidrnetmask(rule.cidr_ipv4) != "0.0.0.0" ||
-        (
+      rule.cidr_ipv4 == null ? true : try(
+        cidrnetmask(rule.cidr_ipv4) != "0.0.0.0" ? true : (
           rule.ip_protocol == "tcp" &&
           rule.from_port == rule.to_port &&
           contains([80, 443], rule.from_port)

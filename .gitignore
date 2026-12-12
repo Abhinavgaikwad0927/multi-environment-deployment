@@ -55,3 +55,4 @@ venv/
 tmp/
 temp/
 
+/docs/module-integration-report.md

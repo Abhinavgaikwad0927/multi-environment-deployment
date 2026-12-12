@@ -1,0 +1,91 @@
+digraph G {
+  rankdir = "RL";
+  node [shape = rect, fontname = "sans-serif"];
+  "data.aws_availability_zones.available" [label="data.aws_availability_zones.available"];
+  "data.aws_caller_identity.current" [label="data.aws_caller_identity.current"];
+  "data.aws_partition.current" [label="data.aws_partition.current"];
+  "terraform_data.configuration_validation" [label="terraform_data.configuration_validation"];
+  subgraph "cluster_module.application_sg" {
+    label = "module.application_sg"
+    fontname = "sans-serif"
+    "module.application_sg.aws_security_group.this" [label="aws_security_group.this"];
+    "module.application_sg.aws_vpc_security_group_egress_rule.this" [label="aws_vpc_security_group_egress_rule.this"];
+    "module.application_sg.aws_vpc_security_group_ingress_rule.this" [label="aws_vpc_security_group_ingress_rule.this"];
+  }
+  subgraph "cluster_module.ec2" {
+    label = "module.ec2"
+    fontname = "sans-serif"
+    "module.ec2.data.aws_ami.ubuntu" [label="data.aws_ami.ubuntu"];
+    "module.ec2.aws_instance.this" [label="aws_instance.this"];
+  }
+  subgraph "cluster_module.iam" {
+    label = "module.iam"
+    fontname = "sans-serif"
+    "module.iam.data.aws_iam_policy_document.ec2_assume_role" [label="data.aws_iam_policy_document.ec2_assume_role"];
+    "module.iam.data.aws_iam_policy_document.ecr_pull" [label="data.aws_iam_policy_document.ecr_pull"];
+    "module.iam.aws_iam_instance_profile.ec2" [label="aws_iam_instance_profile.ec2"];
+    "module.iam.aws_iam_policy.ecr_pull" [label="aws_iam_policy.ecr_pull"];
+    "module.iam.aws_iam_role.ec2" [label="aws_iam_role.ec2"];
+    "module.iam.aws_iam_role_policy_attachment.cloudwatch" [label="aws_iam_role_policy_attachment.cloudwatch"];
+    "module.iam.aws_iam_role_policy_attachment.ecr_pull" [label="aws_iam_role_policy_attachment.ecr_pull"];
+    "module.iam.aws_iam_role_policy_attachment.ssm" [label="aws_iam_role_policy_attachment.ssm"];
+  }
+  subgraph "cluster_module.igw" {
+    label = "module.igw"
+    fontname = "sans-serif"
+    "module.igw.aws_internet_gateway.this" [label="aws_internet_gateway.this"];
+  }
+  subgraph "cluster_module.route_table" {
+    label = "module.route_table"
+    fontname = "sans-serif"
+    "module.route_table.aws_route.private_nat" [label="aws_route.private_nat"];
+    "module.route_table.aws_route.public_internet" [label="aws_route.public_internet"];
+    "module.route_table.aws_route_table.private" [label="aws_route_table.private"];
+    "module.route_table.aws_route_table.public" [label="aws_route_table.public"];
+    "module.route_table.aws_route_table_association.private" [label="aws_route_table_association.private"];
+    "module.route_table.aws_route_table_association.public" [label="aws_route_table_association.public"];
+  }
+  subgraph "cluster_module.subnet" {
+    label = "module.subnet"
+    fontname = "sans-serif"
+    "module.subnet.aws_subnet.this" [label="aws_subnet.this"];
+  }
+  subgraph "cluster_module.vpc" {
+    label = "module.vpc"
+    fontname = "sans-serif"
+    "module.vpc.aws_vpc.this" [label="aws_vpc.this"];
+  }
+  "terraform_data.configuration_validation" -> "data.aws_availability_zones.available";
+  "module.application_sg.aws_security_group.this" -> "module.vpc.aws_vpc.this";
+  "module.application_sg.aws_vpc_security_group_egress_rule.this" -> "module.application_sg.aws_security_group.this";
+  "module.application_sg.aws_vpc_security_group_ingress_rule.this" -> "module.application_sg.aws_security_group.this";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.application_sg.aws_vpc_security_group_egress_rule.this";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.application_sg.aws_vpc_security_group_ingress_rule.this";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.iam.aws_iam_instance_profile.ec2";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route.private_nat";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route.public_internet";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route_table_association.private";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route_table_association.public";
+  "module.ec2.aws_instance.this" -> "module.ec2.data.aws_ami.ubuntu";
+  "module.iam.data.aws_iam_policy_document.ecr_pull" -> "data.aws_caller_identity.current";
+  "module.iam.data.aws_iam_policy_document.ecr_pull" -> "data.aws_partition.current";
+  "module.iam.aws_iam_instance_profile.ec2" -> "module.iam.aws_iam_role_policy_attachment.cloudwatch";
+  "module.iam.aws_iam_instance_profile.ec2" -> "module.iam.aws_iam_role_policy_attachment.ecr_pull";
+  "module.iam.aws_iam_instance_profile.ec2" -> "module.iam.aws_iam_role_policy_attachment.ssm";
+  "module.iam.aws_iam_policy.ecr_pull" -> "module.iam.data.aws_iam_policy_document.ecr_pull";
+  "module.iam.aws_iam_role.ec2" -> "module.iam.data.aws_iam_policy_document.ec2_assume_role";
+  "module.iam.aws_iam_role_policy_attachment.cloudwatch" -> "module.iam.aws_iam_role.ec2";
+  "module.iam.aws_iam_role_policy_attachment.ecr_pull" -> "module.iam.aws_iam_policy.ecr_pull";
+  "module.iam.aws_iam_role_policy_attachment.ecr_pull" -> "module.iam.aws_iam_role.ec2";
+  "module.iam.aws_iam_role_policy_attachment.ssm" -> "module.iam.aws_iam_role.ec2";
+  "module.igw.aws_internet_gateway.this" -> "module.vpc.aws_vpc.this";
+  "module.route_table.aws_route.private_nat" -> "module.route_table.aws_route_table.private";
+  "module.route_table.aws_route.public_internet" -> "module.route_table.aws_route_table.public";
+  "module.route_table.aws_route_table.private" -> "module.subnet.aws_subnet.this";
+  "module.route_table.aws_route_table.public" -> "module.igw.aws_internet_gateway.this";
+  "module.route_table.aws_route_table.public" -> "module.subnet.aws_subnet.this";
+  "module.route_table.aws_route_table_association.private" -> "module.route_table.aws_route_table.private";
+  "module.route_table.aws_route_table_association.public" -> "module.route_table.aws_route_table.public";
+  "module.subnet.aws_subnet.this" -> "module.vpc.aws_vpc.this";
+  "module.vpc.aws_vpc.this" -> "terraform_data.configuration_validation";
+}
