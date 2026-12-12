@@ -33,4 +33,7 @@ enable_https    = false
 certificate_arn = null
 
 enable_alb_deletion_protection = false
+# Production outbound internet connectivity
 
+nat_gateway_mode      = "single"
+single_nat_subnet_key = "public-1"

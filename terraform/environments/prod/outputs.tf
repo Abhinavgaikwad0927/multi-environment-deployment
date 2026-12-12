@@ -123,3 +123,38 @@ output "production_capacity_enabled" {
   value = var.enable_production_capacity
 }
 
+output "nat_gateway_mode" {
+  description = "Production NAT Gateway mode"
+  value       = module.nat.nat_gateway_mode
+}
+
+output "nat_gateway_count" {
+  description = "Number of configured NAT Gateways"
+  value       = module.nat.nat_gateway_count
+}
+
+output "nat_gateway_ids" {
+  description = "NAT Gateway IDs by public subnet"
+  value       = module.nat.nat_gateway_ids
+}
+
+output "nat_gateway_public_ips" {
+  description = "NAT Gateway public IPv4 addresses"
+  value       = module.nat.nat_gateway_public_ips
+}
+
+output "elastic_ip_allocation_ids" {
+  description = "NAT Elastic IP allocation IDs"
+  value       = module.nat.elastic_ip_allocation_ids
+}
+
+output "private_nat_gateway_ids" {
+  description = "Private subnet to NAT Gateway mapping"
+  value       = local.private_nat_gateway_ids
+}
+
+output "private_nat_route_ids" {
+  description = "Private subnet NAT route IDs"
+  value       = module.route_table.private_nat_route_ids
+}
+

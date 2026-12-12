@@ -9,6 +9,10 @@ locals {
     Owner       = var.owner
   }
 
+  # ==========================================
+  # Public and Private Subnets
+  # ==========================================
+
   subnets = {
     public-1 = {
       cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1)
@@ -39,6 +43,10 @@ locals {
     }
   }
 
+  # ==========================================
+  # ALB Ingress Rules
+  # ==========================================
+
   alb_ingress = merge(
     {
       http = {
@@ -60,6 +68,10 @@ locals {
     } : {}
   )
 
+  # ==========================================
+  # ALB Egress Rules
+  # ==========================================
+
   alb_egress = {
     application = {
       description = "Forward traffic to application targets"
@@ -69,6 +81,10 @@ locals {
       cidr_ipv4   = var.vpc_cidr
     }
   }
+
+  # ==========================================
+  # Application Egress Rules
+  # ==========================================
 
   application_egress = {
     http = {
@@ -86,6 +102,27 @@ locals {
       to_port     = 443
       cidr_ipv4   = "0.0.0.0/0"
     }
+  }
+
+  # ==========================================
+  # NAT Gateway Configuration
+  # ==========================================
+
+  nat_enabled = var.nat_gateway_mode != "disabled"
+
+  private_to_public_subnet = {
+    private-1 = "public-1"
+    private-2 = "public-2"
+  }
+
+  private_nat_gateway_ids = {
+    for private_key, public_key in local.private_to_public_subnet :
+    private_key => module.nat.nat_gateway_ids[
+      var.nat_gateway_mode == "single"
+      ? var.single_nat_subnet_key
+      : public_key
+    ]
+    if local.nat_enabled
   }
 }
 

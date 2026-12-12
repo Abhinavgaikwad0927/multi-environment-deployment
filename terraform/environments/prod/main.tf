@@ -53,7 +53,34 @@ module "igw" {
 }
 
 # ==========================================
+# NAT Gateway
+# ==========================================
+
+module "nat" {
+  source = "../../modules/nat-gateway"
+
+  project_name = var.project_name
+  environment  = local.environment
+
+  public_subnet_ids = module.subnet.public_subnet_ids
+
+  nat_gateway_mode      = var.nat_gateway_mode
+  single_nat_subnet_key = var.single_nat_subnet_key
+
+  tags = local.common_tags
+
+  depends_on = [
+    module.igw
+  ]
+}
+
+# ==========================================
 # 4. Route Tables
+# ==========================================
+
+
+# ==========================================
+# Public and Private Route Tables
 # ==========================================
 
 module "route_table" {
@@ -68,11 +95,13 @@ module "route_table" {
   public_subnet_ids  = module.subnet.public_subnet_ids
   private_subnet_ids = module.subnet.private_subnet_ids
 
-  # NAT connectivity will be added in Phase 6.6
-  enable_nat_routes = false
+  enable_nat_routes = local.nat_enabled
+
+  nat_gateway_ids = local.private_nat_gateway_ids
 
   tags = local.common_tags
 }
+
 
 # ==========================================
 # 5. ALB Security Group
@@ -234,7 +263,9 @@ module "autoscaling" {
     var.enable_production_capacity ? var.desired_capacity : 0
   )
 
-  max_size = var.max_size
+  max_size = (
+    var.enable_production_capacity ? var.max_size : 0
+  )
 
   root_volume_size = var.root_volume_size
   root_volume_type = "gp3"

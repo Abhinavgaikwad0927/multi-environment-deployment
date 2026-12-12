@@ -1,0 +1,38 @@
+
+{
+  "project": "multi-environment-deployment",
+  "aws_region": "ap-south-1",
+  "ecr_repository": "multi-environment-deployment-app",
+  "container_port": 8080,
+  "health_check_path": "/health",
+  "environments": {
+    "dev": {
+      "application_environment": "DEV",
+      "terraform_directory": "terraform/environments/dev",
+      "ansible_inventory": "ansible/inventories/dev",
+      "state_key": "dev/terraform.tfstate",
+      "vpc_cidr": "10.10.0.0/16",
+      "deployment_strategy": "single-instance",
+      "manual_approval": false
+    },
+    "qa": {
+      "application_environment": "QA",
+      "terraform_directory": "terraform/environments/qa",
+      "ansible_inventory": "ansible/inventories/qa",
+      "state_key": "qa/terraform.tfstate",
+      "vpc_cidr": "10.20.0.0/16",
+      "deployment_strategy": "single-instance",
+      "manual_approval": false
+    },
+    "prod": {
+      "application_environment": "PROD",
+      "terraform_directory": "terraform/environments/prod",
+      "ansible_inventory": "ansible/inventories/prod",
+      "state_key": "prod/terraform.tfstate",
+      "vpc_cidr": "10.30.0.0/16",
+      "deployment_strategy": "rolling",
+      "manual_approval": true
+    }
+  }
+}
+
