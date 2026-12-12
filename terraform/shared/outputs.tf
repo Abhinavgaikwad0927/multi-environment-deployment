@@ -49,3 +49,25 @@ output "ecr_lifecycle_policy_enabled" {
   value       = module.ecr.lifecycle_policy_enabled
 }
 
+output "registry_metadata" {
+  description = "Shared container registry metadata"
+
+  value = {
+    schema_version = 1
+
+    project_name = var.project_name
+    aws_region   = var.aws_region
+
+    repository_name = module.ecr.repository_name
+    repository_arn  = module.ecr.repository_arn
+    repository_url  = module.ecr.repository_url
+
+    registry_id  = module.ecr.registry_id
+    registry_url = module.ecr.registry_url
+
+    image_tag_mutability = module.ecr.image_tag_mutability
+
+    scan_on_push_enabled = module.ecr.scan_on_push_enabled
+  }
+}
+

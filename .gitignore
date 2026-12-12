@@ -1,4 +1,8 @@
-
+# Generated infrastructure discovery files
+infrastructure.json
+infrastructure-*.json
+inventory.generated.json
+inventory-*.generated.json
 # Terraform
 **/.terraform/*
 *.tfstate
