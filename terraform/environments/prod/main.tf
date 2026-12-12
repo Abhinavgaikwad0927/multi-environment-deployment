@@ -272,7 +272,7 @@ module "autoscaling" {
 
   enable_detailed_monitoring = var.enable_detailed_monitoring
 
-  health_check_grace_period = 300
+  health_check_grace_period = 900
   default_instance_warmup   = 300
 
   enable_cpu_scaling = (
@@ -287,7 +287,21 @@ module "autoscaling" {
   min_healthy_percentage = 100
   max_healthy_percentage = 150
 
-  user_data = file("${path.module}/user-data.sh")
+
+  user_data = join("\n", [
+    file("${path.module}/user-data.sh"),
+
+    format(
+      "export PROJECT_NAME='%s'\nexport ECR_REPOSITORY_NAME='%s'",
+      var.project_name,
+      var.ecr_repository_name
+    ),
+
+    file("${path.module}/../../scripts/bootstrap-common.sh"),
+
+    file("${path.module}/../../scripts/bootstrap-production.sh")
+  ])
+
 
   tags = local.common_tags
 
@@ -296,7 +310,8 @@ module "autoscaling" {
     module.route_table,
     module.application_sg,
     module.alb,
-    module.iam
+    module.iam,
+    aws_iam_role_policy.production_release
   ]
 }
 

@@ -61,7 +61,7 @@ resource "terraform_data" "configuration_validation" {
 
     precondition {
       condition     = !var.enable_production_capacity
-      error_message = "Production capacity is blocked until NAT and application bootstrap are implemented."
+      error_message = "Production capacity is blocked until release provisioning and live bootstrap validation are completed."
     }
   }
 }

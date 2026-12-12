@@ -156,5 +156,13 @@ module "ec2" {
     module.application_sg,
     module.iam
   ]
+
+  user_data = join("\n", [
+    file("${path.module}/user-data.sh"),
+    file("${path.module}/../../scripts/bootstrap-common.sh")
+  ])
+
+  user_data_replace_on_change = true
+
 }
 

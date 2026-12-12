@@ -1,10 +1,12 @@
-
 #!/bin/bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
-echo "Production initialization is not configured yet." >&2
-echo "Complete NAT connectivity and application bootstrap." >&2
+export APP_ENV="PROD"
 
-exit 1
+export AWS_REGION="ap-south-1"
+
+export AWS_DEFAULT_REGION="$AWS_REGION"
+
+export AWS_PAGER=""
 
