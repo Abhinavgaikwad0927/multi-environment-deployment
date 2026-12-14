@@ -343,6 +343,123 @@ Image Digest: ${imageDigest}
         }
     }
 }
+stage('Discover PROD Infrastructure') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                python scripts/verify-aws-account.py
+
+                bash scripts/terraform-init.sh prod
+
+                mkdir -p ansible/inventories/prod
+
+                python scripts/generate-inventory.py \
+                  prod \
+                  --ssm-bucket "$SSM_BUCKET" \
+                  > ansible/inventories/prod/hosts.tmp
+
+                mv ansible/inventories/prod/hosts.tmp \
+                   ansible/inventories/prod/hosts.yml
+
+                ansible-inventory \
+                  -i ansible/inventories/prod/hosts.yml \
+                  --graph
+            '''
+        }
+    }
+}
+stage('Deploy to PROD') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                IMAGE_DIGEST=$(cat image-digest.txt)
+
+                echo "$IMAGE_DIGEST" | \
+                  grep -Eq '^sha256:[0-9a-f]{64}$'
+
+                export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+
+                ansible-playbook \
+                  -i ansible/inventories/prod/hosts.yml \
+                  ansible/deploy.yml \
+                  -f 1 \
+                  -e "image_digest=$IMAGE_DIGEST" \
+                  -e "app_version=$APP_VERSION" \
+                  -e "build_number=$BUILD_NUMBER" \
+                  -e "git_commit=$GIT_COMMIT_SHORT"
+            '''
+        }
+    }
+}
+stage('Verify Production') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                PROD_URL=$(terraform \
+                  -chdir=terraform/environments/prod \
+                  output -raw application_url)
+
+                TARGET_GROUP_ARN=$(terraform \
+                  -chdir=terraform/environments/prod \
+                  output -raw target_group_arn)
+
+                aws elbv2 wait target-in-service \
+                  --target-group-arn "$TARGET_GROUP_ARN"
+
+                aws elbv2 describe-target-health \
+                  --target-group-arn "$TARGET_GROUP_ARN" \
+                  --output table
+
+                bash scripts/smoke-test.sh \
+                  "$PROD_URL" PROD "$APP_VERSION"
+
+                echo "Production URL: $PROD_URL"
+                echo "Production verification completed"
+            '''
+        }
+    }
+}
+
     }
 
     post {
@@ -355,11 +472,18 @@ Image Digest: ${imageDigest}
         }
 
         success {
-            echo 'CI pipeline completed successfully.'
-        }
+    echo 'CI/CD pipeline completed successfully.'
+    echo 'DEV, QA and PROD deployment successful.'
+}
 
-        failure {
-            echo 'CI pipeline failed. Review the console output.'
-        }
+failure {
+    echo 'CI/CD pipeline failed.'
+    echo 'Review console output before redeployment.'
+}
+
+aborted {
+    echo 'Pipeline aborted.'
+    echo 'Verify the current deployment state.'
+}
     }
 }
