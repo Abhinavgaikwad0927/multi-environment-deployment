@@ -246,6 +246,82 @@ stage('Deploy to DEV') {
         }
     }
 }
+stage('Discover QA Infrastructure') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                python scripts/verify-aws-account.py
+
+                bash scripts/terraform-init.sh qa
+
+                mkdir -p ansible/inventories/qa
+
+                python scripts/generate-inventory.py \
+                  qa \
+                  --ssm-bucket "$SSM_BUCKET" \
+                  > ansible/inventories/qa/hosts.tmp
+
+                mv ansible/inventories/qa/hosts.tmp \
+                   ansible/inventories/qa/hosts.yml
+
+                ansible-inventory \
+                  -i ansible/inventories/qa/hosts.yml \
+                  --graph
+            '''
+        }
+    }
+}
+stage('Deploy to QA') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                IMAGE_DIGEST=$(cat image-digest.txt)
+
+                echo "$IMAGE_DIGEST" | \
+                  grep -Eq '^sha256:[0-9a-f]{64}$'
+
+                export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+
+                ansible-playbook \
+                  -i ansible/inventories/qa/hosts.yml \
+                  ansible/deploy.yml \
+                  -f 1 \
+                  -e "image_digest=$IMAGE_DIGEST" \
+                  -e "app_version=$APP_VERSION" \
+                  -e "build_number=$BUILD_NUMBER" \
+                  -e "git_commit=$GIT_COMMIT_SHORT"
+            '''
+        }
+    }
+}
     }
 
     post {
