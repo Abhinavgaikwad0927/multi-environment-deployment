@@ -43,13 +43,9 @@ pipeline {
                 script {
                     def causes = currentBuild.getBuildCauses()
 
-                    echo "Build causes: ${causes.collect {
-                        it._class
-                    }}"
+                    echo "Build causes: ${causes.collect { it._class }}"
 
-                    echo "Upstream projects: ${causes.collect {
-                        it.upstreamProject
-                    }}"
+                    echo "Upstream projects: ${causes.collect { it.upstreamProject }}"
 
                     if (!causes.any {
                         it.upstreamProject == 'multi-environment-infrastructure'
