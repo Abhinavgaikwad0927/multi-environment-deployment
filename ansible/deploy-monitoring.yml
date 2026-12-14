@@ -23,6 +23,7 @@
         state: started
         enabled: true
 
+
     - name: Create monitoring directories
       ansible.builtin.file:
         path: "{{ item }}"
@@ -31,11 +32,14 @@
         group: root
         mode: "0755"
       loop:
+        - "{{ monitoring_directory }}/alertmanager"
+        - "{{ monitoring_directory }}/prometheus/rules"
         - "{{ monitoring_directory }}"
         - "{{ monitoring_directory }}/prometheus"
         - "{{ monitoring_directory }}/prometheus/targets"
         - "{{ monitoring_directory }}/blackbox"
-
+        - "{{ monitoring_directory }}/grafana"
+        - "{{ monitoring_directory }}/grafana/provisioning"
     - name: Copy Docker Compose configuration
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../monitoring/docker-compose.yml"
@@ -65,12 +69,52 @@
         mode: "0644"
       register: blackbox_config
 
+    - name: Copy Prometheus alerting rules
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/prometheus/rules/"
+        dest: "{{ monitoring_directory }}/prometheus/rules/"
+        owner: root
+        group: root
+        mode: "0644"
+        directory_mode: "0755"
+      register: prometheus_rules
+
+    - name: Copy Alertmanager configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/alertmanager/alertmanager.yml"
+        dest: "{{ monitoring_directory }}/alertmanager/alertmanager.yml"
+        mode: "0644"
+      register: alertmanager_config
+
+    - name: Validate Alertmanager configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --entrypoint
+          - /bin/amtool
+          - -v
+          - "{{ monitoring_directory }}/alertmanager:/config:ro"
+          - prom/alertmanager:v0.28.1
+          - check-config
+          - /config/alertmanager.yml
+      changed_when: false
+
     - name: Validate Docker Compose configuration
       ansible.builtin.command:
         cmd: docker compose config --quiet
         chdir: "{{ monitoring_directory }}"
       changed_when: false
-
+    - name: Copy Grafana provisioning configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/grafana/provisioning/"
+        dest: "{{ monitoring_directory }}/grafana/provisioning/"
+        owner: root
+        group: root
+        mode: "0644"
+        directory_mode: "0755"
+      register: grafana_config
     - name: Validate Prometheus configuration
       ansible.builtin.command:
         argv:
@@ -110,10 +154,22 @@
         'Recreated' in compose_deployment.stderr or
         'Started' in compose_deployment.stderr
 
-    - name: Reload Prometheus configuration
+
+    - name: Reload Alertmanager configuration
       ansible.builtin.command:
-        cmd: docker kill --signal=HUP prometheus
-      when: prometheus_config.changed
+        cmd: docker kill --signal=HUP alertmanager
+      when: alertmanager_config.changed
+
+    - name: Verify Alertmanager readiness
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9093/-/ready
+        status_code: 200
+      register: alertmanager_health
+      until: alertmanager_health.status | default(0) == 200
+      retries: 12
+      delay: 5
+      changed_when: false
+
 
     - name: Reload Blackbox Exporter configuration
       ansible.builtin.command:
@@ -129,7 +185,20 @@
       retries: 12
       delay: 5
       changed_when: false
+    - name: Reload changed Grafana configuration
+      ansible.builtin.command:
+        cmd: docker restart grafana
+      when: grafana_config.changed
 
+    - name: Verify Grafana readiness
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/health
+        status_code: 200
+      register: grafana_health
+      until: grafana_health.status | default(0) == 200
+      retries: 12
+      delay: 5
+      changed_when: false
     - name: Display deployment summary
       ansible.builtin.debug:
         msg:

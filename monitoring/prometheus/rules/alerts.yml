@@ -1,0 +1,36 @@
+
+---
+groups:
+  - name: infrastructure-alerts
+    rules:
+      - alert: InstanceDown
+        expr: up{job="node-exporter"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Node Exporter target unavailable"
+          description: "Instance {{ $labels.instance }} in {{ $labels.environment }} is unreachable."
+
+      - alert: HighCPUUsage
+        expr: |
+          100 * (1 - avg by (instance, environment)
+          (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU utilization"
+          description: "CPU utilization on {{ $labels.instance }} has exceeded 80%."
+
+  - name: application-alerts
+    rules:
+      - alert: ApplicationDown
+        expr: probe_success{job="blackbox-http"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Application health check failed"
+          description: "Application in {{ $labels.environment }} on {{ $labels.instance }} is unhealthy."
+
