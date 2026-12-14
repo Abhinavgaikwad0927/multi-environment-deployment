@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -87,16 +88,16 @@ pipeline {
 
         stage('Push Image to ECR') {
             steps {
-               withCredentials([
-    string(
-        credentialsId: 'aws_access_key_id',
-        variable: 'AWS_ACCESS_KEY_ID'
-    ),
-    string(
-        credentialsId: 'aws_secret_access_key',
-        variable: 'AWS_SECRET_ACCESS_KEY'
-    )
-]) { {
+                withCredentials([
+                    string(
+                        credentialsId: 'aws_access_key_id',
+                        variable: 'AWS_ACCESS_KEY_ID'
+                    ),
+                    string(
+                        credentialsId: 'aws_secret_access_key',
+                        variable: 'AWS_SECRET_ACCESS_KEY'
+                    )
+                ]) {
                     sh '''
                         set +x
                         set -e
