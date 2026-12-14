@@ -70,7 +70,7 @@ environment {
                       --name "$TEST_CONTAINER" \
                       -p 127.0.0.1::8080 \
                       -e APP_ENV=DEV \
-                      -e APP_VERSION="INVALID-VERSION"" \
+                      -e APP_VERSION="$APP_VERSION" \
                       -e BUILD_NUMBER="$BUILD_NUMBER" \
                       -e GIT_COMMIT="$GIT_COMMIT_SHORT" \
                       "$LOCAL_IMAGE"
