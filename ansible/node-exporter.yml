@@ -1,0 +1,77 @@
+---
+- name: Install and configure Node Exporter
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    node_exporter_package: prometheus-node-exporter
+    node_exporter_service: prometheus-node-exporter
+    node_exporter_port: 9100
+
+  tasks:
+
+    - name: Verify supported operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == "Ubuntu"
+        fail_msg: "This playbook supports Ubuntu servers."
+
+    - name: Install Node Exporter
+      ansible.builtin.apt:
+        name: "{{ node_exporter_package }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable and start Node Exporter
+      ansible.builtin.systemd_service:
+        name: "{{ node_exporter_service }}"
+        enabled: true
+        state: started
+
+    - name: Wait for Node Exporter port
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ node_exporter_port }}"
+        timeout: 30
+
+    - name: Verify Node Exporter metrics endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: node_exporter_metrics
+      changed_when: false
+
+    - name: Verify essential system metrics
+      ansible.builtin.assert:
+        that:
+          - "'node_cpu_seconds_total' in node_exporter_metrics.content"
+          - "'node_memory_MemAvailable_bytes' in node_exporter_metrics.content"
+          - "'node_filesystem_size_bytes' in node_exporter_metrics.content"
+          - "'node_boot_time_seconds' in node_exporter_metrics.content"
+        fail_msg: "Required Node Exporter metrics are missing."
+        success_msg: "Required system metrics are available."
+
+    - name: Verify existing application health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:8080/health"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: application_health
+      failed_when: application_health.json.status | default('') != 'healthy'
+      changed_when: false
+
+    - name: Display deployment summary
+      ansible.builtin.debug:
+        msg:
+          - "Environment: {{ deployment_environment }}"
+          - "Instance: {{ inventory_hostname }}"
+          - "Node Exporter: Running"
+          - "Metrics port: {{ node_exporter_port }}"
+          - "Application: Healthy"
