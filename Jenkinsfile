@@ -9,12 +9,18 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
-    environment {
-        PATH = "/opt/homebrew/bin:/usr/local/bin:${env.PATH}"
-        AWS_DEFAULT_REGION = 'ap-south-1'
-        ECR_REPOSITORY_NAME = 'multi-environment-deployment-app'
-        APP_VERSION = 'v1.0.0'
-    }
+environment {
+    PATH = "/opt/homebrew/bin:/usr/local/bin:${env.PATH}"
+
+    AWS_REGION = 'ap-south-1'
+    AWS_DEFAULT_REGION = 'ap-south-1'
+
+    EXPECTED_AWS_ACCOUNT_ID = '559137157049'
+    SSM_BUCKET = 'multi-env-ansible-ssm-559137157049-ap-south-1'
+
+    ECR_REPOSITORY_NAME = 'multi-environment-deployment-app'
+    APP_VERSION = 'v1.0.0'
+}
 
     stages {
 
@@ -148,6 +154,98 @@ pipeline {
                                  fingerprint: true
             }
         }
+        stage('Prepare Deployment Tools') {
+    steps {
+        sh '''
+            python3 -m venv .venv
+
+            .venv/bin/pip install \
+              ansible-core==2.20.5 \
+              boto3==1.44.23 \
+              botocore==1.44.23
+
+            .venv/bin/ansible-galaxy collection install \
+              amazon.aws:10.3.0
+        '''
+    }
+}
+stage('Discover DEV Infrastructure') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                python scripts/verify-aws-account.py
+
+                bash scripts/terraform-init.sh shared
+                bash scripts/terraform-init.sh dev
+
+                mkdir -p ansible/inventories/dev
+
+                python scripts/generate-inventory.py \
+                  dev \
+                  --ssm-bucket "$SSM_BUCKET" \
+                  > ansible/inventories/dev/hosts.tmp
+
+                mv ansible/inventories/dev/hosts.tmp \
+                   ansible/inventories/dev/hosts.yml
+
+                ansible-inventory \
+                  -i ansible/inventories/dev/hosts.yml \
+                  --graph
+            '''
+        }
+    }
+}
+stage('Deploy to DEV') {
+    steps {
+        withCredentials([
+            string(
+                credentialsId: 'aws_access_key_id',
+                variable: 'AWS_ACCESS_KEY_ID'
+            ),
+            string(
+                credentialsId: 'aws_secret_access_key',
+                variable: 'AWS_SECRET_ACCESS_KEY'
+            )
+        ]) {
+            sh '''
+                set -eu
+                set +x
+
+                . .venv/bin/activate
+
+                IMAGE_DIGEST=$(cat image-digest.txt)
+
+                echo "$IMAGE_DIGEST" | \
+                  grep -Eq '^sha256:[0-9a-f]{64}$'
+
+                export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+
+                ansible-playbook \
+                  -i ansible/inventories/dev/hosts.yml \
+                  ansible/deploy.yml \
+                  -f 1 \
+                  -e "image_digest=$IMAGE_DIGEST" \
+                  -e "app_version=$APP_VERSION" \
+                  -e "build_number=$BUILD_NUMBER" \
+                  -e "git_commit=$GIT_COMMIT_SHORT"
+            '''
+        }
+    }
+}
     }
 
     post {
