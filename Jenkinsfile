@@ -19,7 +19,6 @@ environment {
     SSM_BUCKET = 'multi-env-ansible-ssm-559137157049-ap-south-1'
 
     ECR_REPOSITORY_NAME = 'multi-environment-deployment-app'
-    APP_VERSION = 'v1.2.0'
     }
 
     stages {
@@ -33,6 +32,12 @@ environment {
         stage('Initialize') {
             steps {
                 script {
+                    if (!(params.APP_VERSION ==~ /^v[0-9]+\.[0-9]+\.[0-9]+$/)) {
+                        error('Invalid APP_VERSION. Expected format: v1.3.0')
+                    }
+
+                    env.APP_VERSION = params.APP_VERSION
+
                     env.GIT_COMMIT_SHORT = sh(
                         script: 'git rev-parse --short HEAD',
                         returnStdout: true
