@@ -27,7 +27,7 @@ locals {
     }
   }
 
-  application_return_routes = merge([
+  application_return_routes = merge({}, [
     for env, network in local.application_environments : {
       for index, route_table_id in network.route_table_ids :
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import ipaddress
 import json
 import subprocess
@@ -54,13 +55,13 @@ def discover_instances(environment):
     return instances
 
 
-def generate_targets():
+def generate_targets(environments):
 
     targets = []
     seen_addresses = set()
     seen_instances = set()
 
-    for environment in ENVIRONMENTS:
+    for environment in environments:
 
         instances = discover_instances(environment)
 
@@ -110,10 +111,19 @@ def generate_targets():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--environments",
+        nargs="*",
+        choices=list(ENVIRONMENTS),
+        required=True,
+    )
+    args = parser.parse_args()
+
 
     try:
 
-        targets = generate_targets()
+        targets = generate_targets(args.environments)
 
         TARGET_FILE.parent.mkdir(
             parents=True,

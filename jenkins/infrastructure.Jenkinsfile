@@ -18,8 +18,8 @@ pipeline {
 
         choice(
             name: 'TARGET_ENVIRONMENT',
-            choices: ['ALL'],
-            description: 'Manage all application environments'
+            choices: ['ALL', 'DEV', 'QA', 'PROD', 'MONITORING'],
+            description: 'Select the infrastructure environment'
         )
 
         string(
@@ -82,6 +82,18 @@ pipeline {
                         error('Destruction confirmation is required')
                     }
 
+                    env.APP_TARGETS =
+                        params.TARGET_ENVIRONMENT == 'ALL' ?
+                        'dev qa prod' :
+                        params.TARGET_ENVIRONMENT == 'MONITORING' ?
+                        '' :
+                        params.TARGET_ENVIRONMENT.toLowerCase()
+
+                    env.STATUS_TARGETS =
+                        params.TARGET_ENVIRONMENT == 'ALL' ?
+                        'dev qa prod monitoring' :
+                        params.TARGET_ENVIRONMENT.toLowerCase()
+
                     echo "Action: ${params.ACTION}"
                     echo "Environment: ${params.TARGET_ENVIRONMENT}"
                 }
@@ -111,7 +123,7 @@ pipeline {
 
         stage('Prepare Ansible') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                expression { params.ACTION != 'STATUS' }
             }
 
             steps {
@@ -136,7 +148,7 @@ pipeline {
 
             steps {
                 sh '''
-                    for target in dev qa prod monitoring; do
+                    for target in $STATUS_TARGETS; do
                         bash scripts/infrastructure-lifecycle.sh \
                             STATUS "$target" || exit 1
                     done
@@ -146,7 +158,8 @@ pipeline {
 
         stage('Provision Application Infrastructure') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                expression { params.ACTION == 'DEPLOY' &&
+                    params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
             steps {
@@ -161,7 +174,7 @@ pipeline {
                 }
 
                 sh '''
-                    for target in dev qa prod; do
+                    for target in $APP_TARGETS; do
                         bash scripts/infrastructure-lifecycle.sh \
                             DEPLOY "$target" || exit 1
                     done
@@ -171,14 +184,15 @@ pipeline {
 
         stage('Configure Application Servers') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                expression { params.ACTION == 'DEPLOY' &&
+                    params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
             steps {
                 sh '''
                     . .venv/bin/activate
 
-                    for target in dev qa prod; do
+                    for target in $APP_TARGETS; do
                         bash scripts/infrastructure-lifecycle.sh \
                             CONFIGURE "$target" || exit 1
                     done
@@ -188,7 +202,8 @@ pipeline {
 
         stage('Application CI/CD') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                expression { params.ACTION == 'DEPLOY' &&
+                    params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
             steps {
@@ -197,6 +212,10 @@ pipeline {
                         string(
                             name: 'APP_VERSION',
                             value: params.APP_VERSION
+                        ),
+                        string(
+                            name: 'TARGET_ENVIRONMENT',
+                            value: params.TARGET_ENVIRONMENT
                         )
                     ],
                     wait: true,
@@ -204,15 +223,42 @@ pipeline {
             }
         }
 
+        stage('Discover Monitoring Status') {
+            when {
+                expression { params.ACTION != 'STATUS' }
+            }
+            steps {
+                script {
+                    env.MONITORING_ACTIVE = sh(
+                        script: 'bash scripts/active-environments.sh monitoring',
+                        returnStdout: true
+                    ).trim() == 'monitoring' ? 'true' : 'false'
+                }
+            }
+        }
+
         stage('Provision Monitoring') {
             when {
                 expression {
                     params.ACTION == 'DEPLOY' &&
-                    params.ENABLE_MONITORING
+                    (params.ENABLE_MONITORING ||
+                     params.TARGET_ENVIRONMENT == 'MONITORING' ||
+                     env.MONITORING_ACTIVE == 'true')
                 }
             }
 
             steps {
+                script {
+                    if (env.MONITORING_ACTIVE != 'true') {
+                        timeout(time: 15, unit: 'MINUTES') {
+                            input(
+                                message: 'Approve monitoring infrastructure costs?',
+                                ok: 'Provision Monitoring',
+                                submitter: 'admin'
+                            )
+                        }
+                    }
+                }
                 sh '''
                     . .venv/bin/activate
 
@@ -229,7 +275,9 @@ pipeline {
             when {
                 expression {
                     params.ACTION == 'DEPLOY' &&
-                    params.ENABLE_MONITORING
+                    (params.ENABLE_MONITORING ||
+                     params.TARGET_ENVIRONMENT == 'MONITORING' ||
+                     env.MONITORING_ACTIVE == 'true')
                 }
             }
 
@@ -244,7 +292,9 @@ pipeline {
                     set +x
                     . .venv/bin/activate
 
-                    for target in dev qa prod; do
+                    ACTIVE=$(bash scripts/active-environments.sh applications)
+
+                    for target in $ACTIVE; do
                         bash scripts/infrastructure-lifecycle.sh \
                             MONITOR "$target" || exit 1
                     done
@@ -258,7 +308,8 @@ pipeline {
 
         stage('Display Application URLs') {
             when {
-                expression { params.ACTION == 'DEPLOY' }
+                expression { params.ACTION == 'DEPLOY' &&
+                    params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
             steps {
                 echo "Application version: ${params.APP_VERSION}"
@@ -268,7 +319,7 @@ pipeline {
 
                     echo "APPLICATION DEPLOYMENT SUCCESSFUL"
 
-                    for target in dev qa prod; do
+                    for target in $APP_TARGETS; do
                         bash scripts/infrastructure-lifecycle.sh \
                             URLS "$target"
                     done
@@ -280,7 +331,9 @@ pipeline {
             when {
                 expression {
                     params.ACTION == 'DEPLOY' &&
-                    params.ENABLE_MONITORING
+                    (params.ENABLE_MONITORING ||
+                     params.TARGET_ENVIRONMENT == 'MONITORING' ||
+                     env.MONITORING_ACTIVE == 'true')
                 }
             }
             steps {
@@ -298,7 +351,55 @@ pipeline {
 
             steps {
                 script {
-                    for (target in ['monitoring', 'prod', 'qa', 'dev']) {
+                    def targets = params.TARGET_ENVIRONMENT == 'ALL' ?
+                        ['monitoring', 'prod', 'qa', 'dev'] :
+                        [params.TARGET_ENVIRONMENT.toLowerCase()]
+
+                    for (target in targets) {
+
+                        def mode = target == 'monitoring' ?
+                            'monitoring' : 'applications'
+
+                        def active = sh(
+                            script: "bash scripts/active-environments.sh ${mode}",
+                            returnStdout: true
+                        ).trim().tokenize()
+
+                        if (!active.contains(target)) {
+                            echo "Skipping ${target}: no managed resources"
+                            continue
+                        }
+
+                        if (params.TARGET_ENVIRONMENT != 'ALL' &&
+                            target != 'monitoring' &&
+                            env.MONITORING_ACTIVE == 'true') {
+
+                            timeout(time: 15, unit: 'MINUTES') {
+                                input(
+                                    message: "Approve detaching monitoring from ${target} before destruction?",
+                                    ok: 'Detach Monitoring',
+                                    submitter: 'admin'
+                                )
+                            }
+
+                            withCredentials([
+                                string(
+                                    credentialsId: 'grafana_admin_password',
+                                    variable: 'GRAFANA_ADMIN_PASSWORD'
+                                )
+                            ]) {
+                                sh """
+                                    set +x
+                                    . .venv/bin/activate
+
+                                    bash scripts/infrastructure-lifecycle.sh \\
+                                        DEPLOY monitoring ${target}
+
+                                    bash scripts/infrastructure-lifecycle.sh \\
+                                        MONITOR monitoring ${target}
+                                """
+                            }
+                        }
 
                         sh """
                             bash scripts/infrastructure-lifecycle.sh \

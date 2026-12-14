@@ -1,6 +1,6 @@
 # Discover existing application infrastructure
 data "terraform_remote_state" "application" {
-  for_each = toset(["dev", "qa", "prod"])
+  for_each = var.active_environments
 
   backend = "s3"
 

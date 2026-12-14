@@ -10,6 +10,12 @@ pipeline {
     }
 
     parameters {
+        choice(
+            name: 'TARGET_ENVIRONMENT',
+            choices: ['ALL', 'DEV', 'QA', 'PROD'],
+            description: 'Application deployment target'
+        )
+
         string(
             name: 'APP_VERSION',
             defaultValue: 'v1.3.0',
@@ -200,6 +206,11 @@ pipeline {
     }
 }
 stage('Discover DEV Infrastructure') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'DEV']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -240,6 +251,11 @@ stage('Discover DEV Infrastructure') {
     }
 }
 stage('Deploy to DEV') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'DEV']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -277,6 +293,11 @@ stage('Deploy to DEV') {
     }
 }
 stage('Discover QA Infrastructure') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'QA']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -296,6 +317,7 @@ stage('Discover QA Infrastructure') {
 
                 python scripts/verify-aws-account.py
 
+                bash scripts/terraform-init.sh shared
                 bash scripts/terraform-init.sh qa
 
                 mkdir -p ansible/inventories/qa
@@ -316,6 +338,11 @@ stage('Discover QA Infrastructure') {
     }
 }
 stage('Deploy to QA') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'QA']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -353,6 +380,11 @@ stage('Deploy to QA') {
     }
 }
 stage('Production Approval') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'PROD']
+        }
+    }
     steps {
         script {
             def imageDigest = readFile('image-digest.txt').trim()
@@ -374,6 +406,11 @@ Image Digest: ${imageDigest}
     }
 }
 stage('Discover PROD Infrastructure') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'PROD']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -393,6 +430,7 @@ stage('Discover PROD Infrastructure') {
 
                 python scripts/verify-aws-account.py
 
+                bash scripts/terraform-init.sh shared
                 bash scripts/terraform-init.sh prod
 
                 mkdir -p ansible/inventories/prod
@@ -413,6 +451,11 @@ stage('Discover PROD Infrastructure') {
     }
 }
 stage('Deploy to PROD') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'PROD']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -450,6 +493,11 @@ stage('Deploy to PROD') {
     }
 }
 stage('Verify Production') {
+    when {
+        expression {
+            params.TARGET_ENVIRONMENT in ['ALL', 'PROD']
+        }
+    }
     steps {
         withCredentials([
             string(
@@ -503,7 +551,7 @@ stage('Verify Production') {
 
         success {
     echo 'CI/CD pipeline completed successfully.'
-    echo 'DEV, QA and PROD deployment successful.'
+    echo "Deployment successful: ${params.TARGET_ENVIRONMENT}"
 }
 
 failure {

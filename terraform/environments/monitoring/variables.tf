@@ -46,3 +46,18 @@ variable "root_volume_size" {
   type    = number
   default = 20
 }
+
+
+variable "active_environments" {
+  description = "Application environments connected to monitoring"
+  type        = set(string)
+  default     = []
+
+  validation {
+    condition = alltrue([
+      for env in var.active_environments :
+      contains(["dev", "qa", "prod"], env)
+    ])
+    error_message = "Only dev, qa and prod are supported."
+  }
+}

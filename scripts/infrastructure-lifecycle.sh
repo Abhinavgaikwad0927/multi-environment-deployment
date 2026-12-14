@@ -8,6 +8,7 @@ cd "$ROOT"
 
 ACTION="${1:?Lifecycle action required}"
 TARGET="${2:-}"
+EXCLUDE="${3:-}"
 
 CONFIG_DIR="${HOME}/.multi-env-config"
 
@@ -78,10 +79,23 @@ wait_for_runtime() {
     return 1
 }
 
+monitoring_membership() {
+    ACTIVE=$(bash scripts/active-environments.sh applications "$EXCLUDE")
+
+    export TF_VAR_active_environments
+
+    TF_VAR_active_environments=$(printf '%s\n' "$ACTIVE" |
+        jq -Rsc 'split("\n") | map(select(length > 0))')
+}
+
 case "$ACTION" in
 
     DEPLOY)
         initialize
+
+        if [ "$TARGET" = "monitoring" ]; then
+            monitoring_membership
+        fi
 
         PLAN=$(mktemp "${TMPDIR:-/tmp}/multi-env-deploy.XXXXXX")
         trap 'rm -f "$PLAN"' EXIT
@@ -141,13 +155,29 @@ case "$ACTION" in
     MONITOR)
         initialize
 
+        if [ "$TARGET" = "monitoring" ]; then
+            monitoring_membership
+        fi
+
         if [ "$TARGET" != "monitoring" ]; then
+
+            mkdir -p "ansible/inventories/$TARGET"
+
+            python scripts/generate-inventory.py \
+                "$TARGET" \
+                --ssm-bucket "$SSM_BUCKET" \
+                > "ansible/inventories/$TARGET/hosts.tmp"
+
+            mv "ansible/inventories/$TARGET/hosts.tmp" \
+               "ansible/inventories/$TARGET/hosts.yml"
+
             ansible-playbook \
                 -i "ansible/inventories/$TARGET/hosts.yml" \
                 ansible/node-exporter.yml \
                 -f 1
         else
-            python scripts/generate-prometheus-targets.py
+            python scripts/generate-prometheus-targets.py \
+                --environments $ACTIVE
 
             jq 'map(
                 .targets |= map(
