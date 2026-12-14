@@ -64,3 +64,4 @@ ansible/inventories/*/hosts.yml
 
 # Generated Prometheus discovery targets
 /monitoring/prometheus/targets/node-exporter.json
+/monitoring/prometheus/targets/blackbox.json

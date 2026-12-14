@@ -2,13 +2,9 @@
 name: multi-env-monitoring
 
 services:
-
   prometheus:
-
     image: prom/prometheus:v3.5.0
-
     container_name: prometheus
-
     restart: unless-stopped
 
     ports:
@@ -29,7 +25,6 @@ services:
       - monitoring-network
 
     cpus: 1.0
-
     mem_limit: 768m
 
     cap_drop:
@@ -56,13 +51,41 @@ services:
         max-size: "10m"
         max-file: "3"
 
-volumes:
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.27.0
+    container_name: blackbox-exporter
+    restart: unless-stopped
 
+    command:
+      - "--config.file=/etc/blackbox/blackbox.yml"
+
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+
+    networks:
+      - monitoring-network
+
+    cpus: 0.25
+    mem_limit: 128m
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
   prometheus_data:
     name: multi-env-prometheus-data
 
 networks:
-
   monitoring-network:
     name: multi-env-monitoring-network
     driver: bridge
+
