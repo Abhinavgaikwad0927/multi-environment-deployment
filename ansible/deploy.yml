@@ -1,0 +1,112 @@
+---
+- name: Deploy application
+  hosts: all
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    container_name: deployment-app
+    ecr_registry: "{{ ecr_repository_url.split('/')[0] }}"
+
+  tasks:
+    - name: Validate deployment variables
+      ansible.builtin.assert:
+        that:
+          - image_digest is defined
+          - app_version is defined
+          - build_number is defined
+          - git_commit is defined
+
+    - name: Validate image digest
+      ansible.builtin.assert:
+        that:
+          - image_digest is match('^sha256:[0-9a-f]{64}$')
+
+    - name: Authenticate Docker with AWS ECR
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          aws ecr get-login-password \
+            --region {{ ansible_aws_ssm_region | quote }} |
+          docker login \
+            --username AWS \
+            --password-stdin {{ ecr_registry | quote }}
+        executable: /bin/bash
+      no_log: true
+      changed_when: false
+
+    - name: Pull application image
+      ansible.builtin.command:
+        argv:
+          - docker
+          - pull
+          - "{{ ecr_repository_url }}@{{ image_digest }}"
+      register: image_pull
+      changed_when: "'Downloaded newer image' in image_pull.stdout"
+
+    - name: Remove existing application container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - rm
+          - "-f"
+          - "{{ container_name }}"
+      register: container_removal
+      failed_when:
+        - container_removal.rc != 0
+        - "'No such container' not in container_removal.stderr"
+      changed_when: container_removal.rc == 0
+
+    - name: Deploy application container
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - "-d"
+          - "--name"
+          - "{{ container_name }}"
+          - "--restart"
+          - unless-stopped
+          - "--memory=128m"
+          - "--cpus=0.5"
+          - "--cap-drop=ALL"
+          - "--security-opt=no-new-privileges:true"
+          - "-p"
+          - "{{ application_port }}:8080"
+          - "-e"
+          - "APP_ENV={{ deployment_environment | upper }}"
+          - "-e"
+          - "APP_VERSION={{ app_version }}"
+          - "-e"
+          - "BUILD_NUMBER={{ build_number }}"
+          - "-e"
+          - "GIT_COMMIT={{ git_commit }}"
+          - "-e"
+          - "CLOUD_PROVIDER=AWS"
+          - "-e"
+          - "AWS_REGION={{ ansible_aws_ssm_region }}"
+          - "{{ ecr_repository_url }}@{{ image_digest }}"
+
+    - name: Verify application health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ application_port }}/health"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: health
+      until:
+        - health.status | default(0) == 200
+        - (health.json | default({})).get('status') == 'healthy'
+      retries: 12
+      delay: 5
+
+    - name: Display deployment result
+      ansible.builtin.debug:
+        msg:
+          - "Environment: {{ deployment_environment }}"
+          - "Instance: {{ ec2_instance_id }}"
+          - "Version: {{ app_version }}"
+          - "Image: {{ image_digest }}"
+          - "Deployment successful"

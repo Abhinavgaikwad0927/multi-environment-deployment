@@ -41,16 +41,6 @@ resource "terraform_data" "configuration_validation" {
     }
 
     precondition {
-      condition = (
-        var.min_size >= 2 &&
-        var.desired_capacity >= var.min_size &&
-        var.max_size >= var.desired_capacity
-      )
-
-      error_message = "Invalid production capacity configuration."
-    }
-
-    precondition {
       condition = var.enable_https ? (
         var.certificate_arn != null &&
         var.certificate_arn != ""
@@ -59,10 +49,7 @@ resource "terraform_data" "configuration_validation" {
       error_message = "HTTPS requires an ACM certificate."
     }
 
-    precondition {
-      condition     = !var.enable_production_capacity
-      error_message = "Production capacity is blocked until release provisioning and live bootstrap validation are completed."
-    }
+
   }
 }
 

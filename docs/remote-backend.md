@@ -177,37 +177,26 @@ A read-only recovery drill has been completed.
 
 Actual state restoration has not been performed.
 
-## 10. Automated Testing
+## 10. Terraform Validation
 
-Test files:
+Before provisioning infrastructure, verify the AWS account
+and initialize the correct environment backend.
 
-    tests/test-backend-configuration.py
-    tests/test-backend-negative.sh
-    tests/run-infrastructure-regression.sh
+Check Terraform formatting:
 
-Validation coverage:
+    terraform fmt -check -recursive terraform
 
-- Independent backend state keys.
-- S3 backend configuration.
-- Encryption configuration.
-- Native state locking configuration.
-- AWS account restrictions.
-- Invalid environment rejection.
-- Incorrect account rejection.
-- Missing account rejection.
-- Terraform formatting.
-- Terraform module validation.
-- Root configuration validation.
-- Default workspace verification.
-- Deployment metadata validation.
-- EC2 bootstrap validation.
+Validate the DEV configuration:
 
-Execute regression testing:
+    terraform -chdir=terraform/environments/dev validate
 
-    ./tests/run-infrastructure-regression.sh
+Review the infrastructure plan:
 
-The regression runner requires initialized Terraform
-directories and current saved Terraform plans.
+    terraform -chdir=terraform/environments/dev plan
+
+Repeat validation and planning for QA and PROD.
+
+Always review the plan before applying infrastructure changes.
 
 ## 11. Jenkins Integration Preparation
 

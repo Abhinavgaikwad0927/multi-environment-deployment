@@ -107,43 +107,6 @@ variable "ecr_repository_name" {
   type        = string
   default     = "multi-environment-deployment-app"
 }
-
-variable "enable_production_capacity" {
-  description = "Activate production instances after bootstrap readiness"
-  type        = bool
-  default     = false
-}
-
-variable "min_size" {
-  description = "Target minimum production capacity"
-  type        = number
-  default     = 2
-}
-
-variable "desired_capacity" {
-  description = "Target initial production capacity"
-  type        = number
-  default     = 2
-}
-
-variable "max_size" {
-  description = "Maximum production capacity"
-  type        = number
-  default     = 4
-}
-
-variable "cpu_target_value" {
-  description = "Target average CPU utilization"
-  type        = number
-  default     = 60
-}
-
-variable "enable_cpu_scaling" {
-  description = "Enable CPU target tracking"
-  type        = bool
-  default     = true
-}
-
 variable "enable_detailed_monitoring" {
   description = "Enable detailed EC2 monitoring"
   type        = bool

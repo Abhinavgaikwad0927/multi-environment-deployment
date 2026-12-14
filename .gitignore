@@ -60,3 +60,4 @@ tmp/
 temp/
 
 /docs/module-integration-report.md
+ansible/inventories/*/hosts.yml

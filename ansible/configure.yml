@@ -1,0 +1,66 @@
+---
+- name: Configure application servers
+  hosts: all
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Ensure required packages are installed
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - curl
+          - unzip
+          - jq
+          - python3
+          - ca-certificates
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Start and enable Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create application directory
+      ansible.builtin.file:
+        path: /opt/deployment-app
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Check Docker version
+      ansible.builtin.command:
+        cmd: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Check AWS CLI version
+      ansible.builtin.command:
+        cmd: aws --version
+      register: aws_version
+      changed_when: false
+
+    - name: Check bootstrap completion
+      ansible.builtin.stat:
+        path: /var/lib/deployment-app/runtime-ready
+      register: runtime_ready
+
+    - name: Validate bootstrap completion
+      ansible.builtin.assert:
+        that:
+          - runtime_ready.stat.exists
+        fail_msg: "EC2 bootstrap has not completed"
+
+    - name: Display server configuration
+      ansible.builtin.debug:
+        msg:
+          - "Environment: {{ deployment_environment }}"
+          - "Instance: {{ ec2_instance_id }}"
+          - "Availability Zone: {{ availability_zone }}"
+          - "Docker: {{ docker_version.stdout }}"
+          - "AWS CLI: {{ aws_version.stdout }}"
+          - "Server configuration completed"

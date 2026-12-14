@@ -4,6 +4,7 @@ digraph G {
   "data.aws_availability_zones.available" [label="data.aws_availability_zones.available"];
   "data.aws_caller_identity.current" [label="data.aws_caller_identity.current"];
   "data.aws_partition.current" [label="data.aws_partition.current"];
+  "aws_lb_target_group_attachment.application" [label="aws_lb_target_group_attachment.application"];
   "terraform_data.configuration_validation" [label="terraform_data.configuration_validation"];
   subgraph "cluster_module.alb" {
     label = "module.alb"
@@ -27,13 +28,11 @@ digraph G {
     "module.application_sg.aws_vpc_security_group_egress_rule.this" [label="aws_vpc_security_group_egress_rule.this"];
     "module.application_sg.aws_vpc_security_group_ingress_rule.this" [label="aws_vpc_security_group_ingress_rule.this"];
   }
-  subgraph "cluster_module.autoscaling" {
-    label = "module.autoscaling"
+  subgraph "cluster_module.ec2" {
+    label = "module.ec2"
     fontname = "sans-serif"
-    "module.autoscaling.data.aws_ami.ubuntu" [label="data.aws_ami.ubuntu"];
-    "module.autoscaling.aws_autoscaling_group.this" [label="aws_autoscaling_group.this"];
-    "module.autoscaling.aws_autoscaling_policy.cpu" [label="aws_autoscaling_policy.cpu"];
-    "module.autoscaling.aws_launch_template.this" [label="aws_launch_template.this"];
+    "module.ec2.data.aws_ami.ubuntu" [label="data.aws_ami.ubuntu"];
+    "module.ec2.aws_instance.this" [label="aws_instance.this"];
   }
   subgraph "cluster_module.iam" {
     label = "module.iam"
@@ -51,6 +50,13 @@ digraph G {
     label = "module.igw"
     fontname = "sans-serif"
     "module.igw.aws_internet_gateway.this" [label="aws_internet_gateway.this"];
+  }
+  subgraph "cluster_module.nat" {
+    label = "module.nat"
+    fontname = "sans-serif"
+    "module.nat.aws_eip.nat" [label="aws_eip.nat"];
+    "module.nat.aws_nat_gateway.this" [label="aws_nat_gateway.this"];
+    "module.nat.terraform_data.validation" [label="terraform_data.validation"];
   }
   subgraph "cluster_module.route_table" {
     label = "module.route_table"
@@ -72,6 +78,8 @@ digraph G {
     fontname = "sans-serif"
     "module.vpc.aws_vpc.this" [label="aws_vpc.this"];
   }
+  "aws_lb_target_group_attachment.application" -> "module.alb.aws_lb_target_group.this";
+  "aws_lb_target_group_attachment.application" -> "module.ec2.aws_instance.this";
   "terraform_data.configuration_validation" -> "data.aws_availability_zones.available";
   "module.alb.aws_lb.this" -> "module.alb_sg.aws_vpc_security_group_egress_rule.this";
   "module.alb.aws_lb.this" -> "module.alb_sg.aws_vpc_security_group_ingress_rule.this";
@@ -96,14 +104,13 @@ digraph G {
   "module.application_sg.aws_vpc_security_group_egress_rule.this" -> "module.application_sg.aws_security_group.this";
   "module.application_sg.aws_vpc_security_group_ingress_rule.this" -> "module.alb_sg.aws_security_group.this";
   "module.application_sg.aws_vpc_security_group_ingress_rule.this" -> "module.application_sg.aws_security_group.this";
-  "module.autoscaling.data.aws_ami.ubuntu" -> "module.alb.aws_lb_listener.http";
-  "module.autoscaling.data.aws_ami.ubuntu" -> "module.alb.aws_lb_listener.https";
-  "module.autoscaling.data.aws_ami.ubuntu" -> "module.application_sg.aws_vpc_security_group_egress_rule.this";
-  "module.autoscaling.data.aws_ami.ubuntu" -> "module.application_sg.aws_vpc_security_group_ingress_rule.this";
-  "module.autoscaling.data.aws_ami.ubuntu" -> "module.iam.aws_iam_instance_profile.ec2";
-  "module.autoscaling.aws_autoscaling_group.this" -> "module.autoscaling.aws_launch_template.this";
-  "module.autoscaling.aws_autoscaling_policy.cpu" -> "module.autoscaling.aws_autoscaling_group.this";
-  "module.autoscaling.aws_launch_template.this" -> "module.autoscaling.data.aws_ami.ubuntu";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.iam.aws_iam_instance_profile.ec2";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route.private_nat";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route.public_internet";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route_table_association.private";
+  "module.ec2.data.aws_ami.ubuntu" -> "module.route_table.aws_route_table_association.public";
+  "module.ec2.aws_instance.this" -> "module.application_sg.aws_security_group.this";
+  "module.ec2.aws_instance.this" -> "module.ec2.data.aws_ami.ubuntu";
   "module.iam.data.aws_iam_policy_document.ecr_pull" -> "data.aws_caller_identity.current";
   "module.iam.data.aws_iam_policy_document.ecr_pull" -> "data.aws_partition.current";
   "module.iam.aws_iam_instance_profile.ec2" -> "module.iam.aws_iam_role_policy_attachment.cloudwatch";
@@ -116,9 +123,13 @@ digraph G {
   "module.iam.aws_iam_role_policy_attachment.ecr_pull" -> "module.iam.aws_iam_role.ec2";
   "module.iam.aws_iam_role_policy_attachment.ssm" -> "module.iam.aws_iam_role.ec2";
   "module.igw.aws_internet_gateway.this" -> "module.vpc.aws_vpc.this";
+  "module.nat.aws_eip.nat" -> "module.nat.terraform_data.validation";
+  "module.nat.aws_nat_gateway.this" -> "module.nat.aws_eip.nat";
+  "module.nat.terraform_data.validation" -> "module.igw.aws_internet_gateway.this";
+  "module.nat.terraform_data.validation" -> "module.subnet.aws_subnet.this";
   "module.route_table.aws_route.private_nat" -> "module.route_table.aws_route_table.private";
   "module.route_table.aws_route.public_internet" -> "module.route_table.aws_route_table.public";
-  "module.route_table.aws_route_table.private" -> "module.subnet.aws_subnet.this";
+  "module.route_table.aws_route_table.private" -> "module.nat.aws_nat_gateway.this";
   "module.route_table.aws_route_table.public" -> "module.igw.aws_internet_gateway.this";
   "module.route_table.aws_route_table.public" -> "module.subnet.aws_subnet.this";
   "module.route_table.aws_route_table_association.private" -> "module.route_table.aws_route_table.private";

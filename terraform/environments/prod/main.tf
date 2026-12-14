@@ -225,93 +225,50 @@ module "alb" {
   ]
 }
 
-# ==========================================
-# 9. Auto Scaling Group
-# ==========================================
+# 9. Production EC2 Instances
 
-module "autoscaling" {
-  source = "../../modules/autoscaling"
+module "ec2" {
+  source = "../../modules/ec2"
+
+  for_each = toset(["private-1", "private-2"])
 
   project_name = var.project_name
   environment  = local.environment
+  name         = "application-${each.key}"
 
   instance_type = var.instance_type
   ami_id        = var.ami_id
 
-  subnet_ids = values(
-    module.subnet.private_subnet_ids
-  )
+  subnet_id = module.subnet.private_subnet_ids[each.key]
 
   security_group_ids = [
     module.application_sg.security_group_id
   ]
 
-  iam_instance_profile_name = module.iam.instance_profile_name
+  associate_public_ip_address = false
 
-  target_group_arns = [
-    module.alb.target_group_arn
-  ]
-
-  key_name = null
-
-  # Keep production instances disabled until ready.
-  min_size = (
-    var.enable_production_capacity ? var.min_size : 0
-  )
-
-  desired_capacity = (
-    var.enable_production_capacity ? var.desired_capacity : 0
-  )
-
-  max_size = (
-    var.enable_production_capacity ? var.max_size : 0
-  )
+  iam_instance_profile = module.iam.instance_profile_name
 
   root_volume_size = var.root_volume_size
-  root_volume_type = "gp3"
-
-  enable_detailed_monitoring = var.enable_detailed_monitoring
-
-  health_check_grace_period = 900
-  default_instance_warmup   = 300
-
-  enable_cpu_scaling = (
-    var.enable_production_capacity &&
-    var.enable_cpu_scaling
-  )
-
-  cpu_target_value = var.cpu_target_value
-
-  enable_instance_refresh = true
-
-  min_healthy_percentage = 100
-  max_healthy_percentage = 150
-
 
   user_data = join("\n", [
     file("${path.module}/user-data.sh"),
-
-    format(
-      "export PROJECT_NAME='%s'\nexport ECR_REPOSITORY_NAME='%s'",
-      var.project_name,
-      var.ecr_repository_name
-    ),
-
-    file("${path.module}/../../scripts/bootstrap-common.sh"),
-
-    file("${path.module}/../../scripts/bootstrap-production.sh")
+    file("${path.module}/../../scripts/bootstrap-common.sh")
   ])
-
 
   tags = local.common_tags
 
   depends_on = [
-    terraform_data.configuration_validation,
     module.route_table,
-    module.application_sg,
-    module.alb,
-    module.iam,
-    aws_iam_role_policy.production_release
+    module.iam
   ]
 }
+# 10. ALB Target Group Attachments
 
+resource "aws_lb_target_group_attachment" "application" {
+  for_each = module.ec2
+
+  target_group_arn = module.alb.target_group_arn
+  target_id        = each.value.instance_id
+  port             = 8080
+}
