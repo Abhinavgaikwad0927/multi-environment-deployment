@@ -1,0 +1,142 @@
+
+---
+- name: Deploy centralized monitoring stack
+  hosts: all
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+
+  vars:
+    monitoring_directory: /opt/monitoring
+    prometheus_image: prom/prometheus:v3.5.0
+
+  tasks:
+
+    - name: Verify supported operating system
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == "Ubuntu"
+
+    - name: Verify Docker Compose availability
+      ansible.builtin.command:
+        cmd: docker compose version
+      changed_when: false
+
+    - name: Ensure Docker service is running
+      ansible.builtin.systemd_service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create monitoring directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ monitoring_directory }}"
+        - "{{ monitoring_directory }}/prometheus"
+        - "{{ monitoring_directory }}/prometheus/targets"
+
+    - name: Copy Docker Compose configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/docker-compose.yml"
+        dest: "{{ monitoring_directory }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Copy Prometheus configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/prometheus/prometheus.yml"
+        dest: "{{ monitoring_directory }}/prometheus/prometheus.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      register: prometheus_config
+
+    - name: Copy generated Prometheus targets
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/prometheus/targets/node-exporter.json"
+        dest: "{{ monitoring_directory }}/prometheus/targets/node-exporter.json"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Validate remote Docker Compose configuration
+      ansible.builtin.command:
+        cmd: docker compose config --quiet
+        chdir: "{{ monitoring_directory }}"
+      changed_when: false
+
+    - name: Check whether Prometheus image exists
+      ansible.builtin.command:
+        cmd: "docker image inspect {{ prometheus_image }}"
+      register: prometheus_image_check
+      changed_when: false
+      failed_when: false
+
+    - name: Pull Prometheus Docker image
+      ansible.builtin.command:
+        cmd: "docker pull {{ prometheus_image }}"
+      when: prometheus_image_check.rc != 0
+
+    - name: Validate remote Prometheus configuration
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --entrypoint
+          - /bin/promtool
+          - -v
+          - "{{ monitoring_directory }}/prometheus:/etc/prometheus:ro"
+          - "{{ prometheus_image }}"
+          - check
+          - config
+          - /etc/prometheus/prometheus.yml
+      changed_when: false
+
+    - name: Deploy Prometheus container
+      ansible.builtin.command:
+        cmd: docker compose up -d --wait --wait-timeout 120 prometheus
+        chdir: "{{ monitoring_directory }}"
+      register: compose_deployment
+      changed_when: >
+        'Created' in compose_deployment.stderr or
+        'Recreated' in compose_deployment.stderr or
+        'Started' in compose_deployment.stderr
+
+    - name: Reload changed Prometheus configuration
+      ansible.builtin.command:
+        cmd: docker kill --signal=HUP prometheus
+      when: prometheus_config.changed
+
+    - name: Verify Prometheus readiness
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/ready
+        method: GET
+        status_code: 200
+      register: prometheus_readiness
+      until: prometheus_readiness.status | default(0) == 200
+      retries: 12
+      delay: 5
+      changed_when: false
+
+    - name: Verify Prometheus health endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/healthy
+        method: GET
+        status_code: 200
+      changed_when: false
+
+    - name: Display monitoring deployment summary
+      ansible.builtin.debug:
+        msg:
+          - "Monitoring deployment successful"
+          - "Prometheus image: {{ prometheus_image }}"
+          - "Configuration: {{ monitoring_directory }}"
+          - "Prometheus readiness: HTTP 200"
+          - "Dashboard binding: 127.0.0.1:9090"
