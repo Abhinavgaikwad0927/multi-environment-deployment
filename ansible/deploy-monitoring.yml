@@ -40,6 +40,7 @@
         - "{{ monitoring_directory }}/blackbox"
         - "{{ monitoring_directory }}/grafana"
         - "{{ monitoring_directory }}/grafana/provisioning"
+        - "{{ monitoring_directory }}/grafana/dashboards"
     - name: Copy Docker Compose configuration
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../monitoring/docker-compose.yml"
@@ -115,6 +116,16 @@
         mode: "0644"
         directory_mode: "0755"
       register: grafana_config
+    - name: Copy Grafana dashboard definitions
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../monitoring/grafana/dashboards/"
+        dest: "{{ monitoring_directory }}/grafana/dashboards/"
+        owner: root
+        group: root
+        mode: "0644"
+        directory_mode: "0755"
+      register: grafana_dashboards
+
     - name: Validate Prometheus configuration
       ansible.builtin.command:
         argv:
@@ -155,6 +166,11 @@
         'Started' in compose_deployment.stderr
 
 
+    - name: Reload Prometheus configuration
+      ansible.builtin.command:
+        cmd: docker kill --signal=HUP prometheus
+      when: prometheus_config.changed or prometheus_rules.changed
+
     - name: Reload Alertmanager configuration
       ansible.builtin.command:
         cmd: docker kill --signal=HUP alertmanager
@@ -188,7 +204,7 @@
     - name: Reload changed Grafana configuration
       ansible.builtin.command:
         cmd: docker restart grafana
-      when: grafana_config.changed
+      when: grafana_config.changed or grafana_dashboards.changed
 
     - name: Verify Grafana readiness
       ansible.builtin.uri:
