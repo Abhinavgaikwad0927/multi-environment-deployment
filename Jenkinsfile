@@ -19,8 +19,8 @@ environment {
     SSM_BUCKET = 'multi-env-ansible-ssm-559137157049-ap-south-1'
 
     ECR_REPOSITORY_NAME = 'multi-environment-deployment-app'
-    APP_VERSION = 'v1.0.0'
-}
+    APP_VERSION = 'v1.1.0'
+    }
 
     stages {
 
