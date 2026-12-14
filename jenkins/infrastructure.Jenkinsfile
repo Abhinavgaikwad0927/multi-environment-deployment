@@ -247,6 +247,41 @@ pipeline {
             }
         }
 
+        stage('Display Application URLs') {
+            when {
+                expression { params.ACTION == 'DEPLOY' }
+            }
+            steps {
+                echo "Application version: ${params.APP_VERSION}"
+
+                sh '''
+                    set -eu
+
+                    echo "APPLICATION DEPLOYMENT SUCCESSFUL"
+
+                    for target in dev qa prod; do
+                        bash scripts/infrastructure-lifecycle.sh \
+                            URLS "$target"
+                    done
+                '''
+            }
+        }
+
+        stage('Display Monitoring URLs') {
+            when {
+                expression {
+                    params.ACTION == 'DEPLOY' &&
+                    params.ENABLE_MONITORING
+                }
+            }
+            steps {
+                sh '''
+                    bash scripts/infrastructure-lifecycle.sh \
+                        URLS monitoring
+                '''
+            }
+        }
+
         stage('Destroy Infrastructure') {
             when {
                 expression { params.ACTION == 'DESTROY' }

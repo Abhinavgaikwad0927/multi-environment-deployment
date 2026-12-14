@@ -197,6 +197,65 @@ case "$ACTION" in
         terraform -chdir="$TF_DIR" state list
         ;;
 
+    URLS)
+        initialize
+
+        if [ "$TARGET" = "monitoring" ]; then
+
+            INSTANCE=$(terraform -chdir="$TF_DIR" \
+                output -raw instance_id)
+
+            echo ""
+            echo "========================================"
+            echo "MONITORING SERVICES"
+            echo "========================================"
+            echo "Monitoring Instance: $INSTANCE"
+            echo ""
+
+            echo "Grafana: http://localhost:13000"
+            echo "Prometheus: http://localhost:19090"
+            echo "Prometheus Targets: http://localhost:19090/targets"
+            echo "Alertmanager: http://localhost:19093"
+            echo ""
+
+            print_tunnel() {
+                local name="$1"
+                local remote_port="$2"
+                local local_port="$3"
+
+                echo "----- $name SSM Tunnel -----"
+
+                printf '%s\n' \
+                    "aws ssm start-session --target $INSTANCE --document-name AWS-StartPortForwardingSession --parameters '{\"portNumber\":[\"$remote_port\"],\"localPortNumber\":[\"$local_port\"]}' --region $AWS_REGION"
+
+                echo ""
+            }
+
+            print_tunnel Grafana 3000 13000
+            print_tunnel Prometheus 9090 19090
+            print_tunnel Alertmanager 9093 19093
+
+        else
+
+            URL=$(terraform -chdir="$TF_DIR" \
+                output -raw application_url)
+
+            HEALTH_URL=$(terraform -chdir="$TF_DIR" \
+                output -raw health_check_url)
+
+            ENV_NAME=$(echo "$TARGET" | tr '[:lower:]' '[:upper:]')
+
+            echo ""
+            echo "========================================"
+            echo "$ENV_NAME APPLICATION"
+            echo "========================================"
+            echo "Application URL: $URL"
+            echo "Health URL: $HEALTH_URL"
+            echo ""
+
+        fi
+        ;;
+
     STATUS)
         initialize
 
