@@ -1,5 +1,3 @@
-
-cat > scripts/infrastructure-lifecycle.sh <<'EOF'
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -212,7 +210,3 @@ case "$ACTION" in
         exit 1
         ;;
 esac
-EOF
-
-chmod +x scripts/infrastructure-lifecycle.sh
-

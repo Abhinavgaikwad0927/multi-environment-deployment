@@ -1,5 +1,3 @@
-
-cat > jenkins/infrastructure.Jenkinsfile <<'EOF'
 pipeline {
     agent any
 
@@ -303,5 +301,3 @@ pipeline {
         }
     }
 }
-EOF
-
