@@ -106,6 +106,44 @@ case "$ACTION" in
             -var-file="$CONFIG_DIR/$TARGET.tfvars" \
             -out="$PLAN"
 
+        if [ "$TARGET" = "monitoring" ] &&
+           [ -n "$EXCLUDE" ]; then
+
+            echo "Validating selective monitoring detachment"
+
+            terraform -chdir="$TF_DIR" show -json "$PLAN" |
+                jq -e --arg env "$EXCLUDE" '
+                [
+                    .resource_changes[]? |
+                    select(.mode == "managed") |
+                    select(.change.actions != ["no-op"]) |
+                    select(
+                        (
+                            .change.actions == ["delete"] and
+                            (
+                                (
+                                    .type == "aws_vpc_peering_connection" or
+                                    .type == "aws_route" or
+                                    .type == "aws_vpc_security_group_ingress_rule"
+                                ) and
+                                (.address | test(
+                                    "\\[\"" + $env + "(-[0-9]+)?\"\\]$"
+                                ))
+                            )
+                        ) | not
+                    )
+                ] |
+                if length == 0 then
+                    true
+                else
+                    error("Unexpected monitoring changes: " +
+                          (map(.address) | join(", ")))
+                end
+                '
+
+            echo "Monitoring detachment plan approved by safety guard"
+        fi
+
         terraform -chdir="$TF_DIR" apply \
             -input=false \
             -lock-timeout=5m \

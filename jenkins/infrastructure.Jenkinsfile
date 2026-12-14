@@ -370,17 +370,22 @@ pipeline {
                             continue
                         }
 
+                        sh """
+                            bash scripts/infrastructure-lifecycle.sh \
+                                DESTROY_PLAN ${target}
+                        """
+
+                        timeout(time: 15, unit: 'MINUTES') {
+                            input(
+                                message: "Review the Terraform plan. Destroy ${target.toUpperCase()} infrastructure?",
+                                ok: "Destroy ${target.toUpperCase()}",
+                                submitter: 'admin'
+                            )
+                        }
+
                         if (params.TARGET_ENVIRONMENT != 'ALL' &&
                             target != 'monitoring' &&
                             env.MONITORING_ACTIVE == 'true') {
-
-                            timeout(time: 15, unit: 'MINUTES') {
-                                input(
-                                    message: "Approve detaching monitoring from ${target} before destruction?",
-                                    ok: 'Detach Monitoring',
-                                    submitter: 'admin'
-                                )
-                            }
 
                             withCredentials([
                                 string(
@@ -399,19 +404,6 @@ pipeline {
                                         MONITOR monitoring ${target}
                                 """
                             }
-                        }
-
-                        sh """
-                            bash scripts/infrastructure-lifecycle.sh \
-                                DESTROY_PLAN ${target}
-                        """
-
-                        timeout(time: 15, unit: 'MINUTES') {
-                            input(
-                                message: "Review the Terraform plan. Destroy ${target.toUpperCase()} infrastructure?",
-                                ok: "Destroy ${target.toUpperCase()}",
-                                submitter: 'admin'
-                            )
                         }
 
                         sh """
