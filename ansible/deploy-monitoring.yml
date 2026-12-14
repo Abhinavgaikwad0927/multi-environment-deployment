@@ -41,6 +41,31 @@
         - "{{ monitoring_directory }}/grafana"
         - "{{ monitoring_directory }}/grafana/provisioning"
         - "{{ monitoring_directory }}/grafana/dashboards"
+    - name: Validate Grafana administrator credential
+      ansible.builtin.assert:
+        that:
+          - lookup('env', 'GRAFANA_ADMIN_PASSWORD') | length >= 16
+        fail_msg: Grafana administrator credential is missing or too short
+      no_log: true
+
+    - name: Create monitoring secrets directory
+      ansible.builtin.file:
+        path: "{{ monitoring_directory }}/secrets"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Create Grafana password file
+      ansible.builtin.copy:
+        content: "{{ lookup('env', 'GRAFANA_ADMIN_PASSWORD') }}"
+        dest: "{{ monitoring_directory }}/secrets/grafana_admin_password"
+        owner: "472"
+        group: root
+        mode: "0400"
+      no_log: true
+      diff: false
+
     - name: Copy Docker Compose configuration
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../monitoring/docker-compose.yml"

@@ -9,7 +9,16 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
-environment {
+    parameters {
+        string(
+            name: 'APP_VERSION',
+            defaultValue: 'v1.3.0',
+            description: 'Application release version',
+            trim: true
+        )
+    }
+
+    environment {
     PATH = "/opt/homebrew/bin:/usr/local/bin:${env.PATH}"
 
     AWS_REGION = 'ap-south-1'
@@ -22,6 +31,22 @@ environment {
     }
 
     stages {
+
+        stage('Validate Lifecycle Trigger') {
+            steps {
+                script {
+                    def causes = currentBuild.getBuildCauses(
+                        'hudson.model.Cause$UpstreamCause'
+                    )
+
+                    if (!causes.any {
+                        it.upstreamProject == 'multi-environment-infrastructure'
+                    }) {
+                        error('Run application deployment through the infrastructure pipeline.')
+                    }
+                }
+            }
+        }
 
         stage('Checkout') {
             steps {

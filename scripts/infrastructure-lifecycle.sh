@@ -83,7 +83,7 @@ case "$ACTION" in
     DEPLOY)
         initialize
 
-        PLAN=$(mktemp "$TF_DIR/deploy.XXXXXX")
+        PLAN=$(mktemp "${TMPDIR:-/tmp}/multi-env-deploy.XXXXXX")
         trap 'rm -f "$PLAN"' EXIT
 
         terraform -chdir="$TF_DIR" plan \
@@ -194,7 +194,18 @@ case "$ACTION" in
 
         rm -f "$TF_DIR/lifecycle-destroy.tfplan"
 
-        terraform -chdir="$TF_DIR" state list
+        REMAINING=$(terraform -chdir="$TF_DIR" state list)
+
+        MANAGED=$(printf '%s\n' "$REMAINING" |
+            grep -vE '(^|\.)data\.' || true)
+
+        if [ -n "$MANAGED" ]; then
+            echo "ERROR: Terraform-managed resources remain"
+            printf '%s\n' "$MANAGED"
+            exit 1
+        fi
+
+        echo "SUCCESS: No managed workload resources remain in $TARGET state"
         ;;
 
     URLS)

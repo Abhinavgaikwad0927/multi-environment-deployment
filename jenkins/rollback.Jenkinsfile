@@ -5,6 +5,7 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        lock(resource: 'multi-env-aws-lifecycle')
         skipDefaultCheckout(true)
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }

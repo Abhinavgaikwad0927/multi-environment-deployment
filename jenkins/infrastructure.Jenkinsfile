@@ -4,6 +4,7 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        lock(resource: 'multi-env-aws-lifecycle')
         skipDefaultCheckout(true)
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
@@ -233,7 +234,14 @@ pipeline {
             }
 
             steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'grafana_admin_password',
+                        variable: 'GRAFANA_ADMIN_PASSWORD'
+                    )
+                ]) {
                 sh '''
+                    set +x
                     . .venv/bin/activate
 
                     for target in dev qa prod; do
@@ -244,6 +252,7 @@ pipeline {
                     bash scripts/infrastructure-lifecycle.sh \
                         MONITOR monitoring
                 '''
+                }
             }
         }
 
