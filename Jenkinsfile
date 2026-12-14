@@ -322,6 +322,27 @@ stage('Deploy to QA') {
         }
     }
 }
+stage('Production Approval') {
+    steps {
+        script {
+            def imageDigest = readFile('image-digest.txt').trim()
+
+            timeout(time: 15, unit: 'MINUTES') {
+                input(
+                    message: """Approve production deployment?
+
+Application Version: ${APP_VERSION}
+Build Number: ${BUILD_NUMBER}
+Git Commit: ${GIT_COMMIT_SHORT}
+Image Digest: ${imageDigest}
+""",
+                    ok: 'Deploy to Production',
+                    submitter: 'admin'
+                )
+            }
+        }
+    }
+}
     }
 
     post {
