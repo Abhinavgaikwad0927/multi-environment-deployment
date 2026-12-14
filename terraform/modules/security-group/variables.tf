@@ -11,11 +11,11 @@ variable "environment" {
 
   validation {
     condition = contains(
-      ["dev", "qa", "prod"],
+      ["dev", "qa", "prod", "monitoring"],
       var.environment
     )
 
-    error_message = "Environment must be dev, qa or prod."
+    error_message = "Environment must be dev, qa, prod or monitoring."
   }
 }
 

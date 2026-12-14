@@ -52,6 +52,12 @@ def get_target(environment):
             "shared/terraform.tfstate"
         )
 
+    if environment == "monitoring":
+        return (
+            ROOT / "terraform/environments/monitoring",
+            "monitoring/terraform.tfstate"
+        )
+
     settings = CONFIG["environments"][environment]
 
     return (
@@ -120,7 +126,7 @@ def main():
 
     parser.add_argument(
         "environment",
-        choices=["shared", "dev", "qa", "prod"]
+        choices=["shared", "dev", "qa", "prod", "monitoring"]
     )
 
     parser.add_argument(

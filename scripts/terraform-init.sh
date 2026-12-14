@@ -4,7 +4,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-ENVIRONMENT="${1:?Usage: terraform-init.sh shared|dev|qa|prod}"
+ENVIRONMENT="${1:?Usage: terraform-init.sh shared|dev|qa|prod|monitoring}"
 
 case "$ENVIRONMENT" in
 
@@ -12,7 +12,7 @@ case "$ENVIRONMENT" in
         TF_DIR="$ROOT/terraform/shared"
         ;;
 
-    dev|qa|prod)
+    dev|qa|prod|monitoring)
         TF_DIR="$ROOT/terraform/environments/$ENVIRONMENT"
         ;;
 
