@@ -41,9 +41,15 @@ pipeline {
         stage('Validate Lifecycle Trigger') {
             steps {
                 script {
-                    def causes = currentBuild.getBuildCauses(
-                        'hudson.model.Cause$UpstreamCause'
-                    )
+                    def causes = currentBuild.getBuildCauses()
+
+                    echo "Build causes: ${causes.collect {
+                        it._class
+                    }}"
+
+                    echo "Upstream projects: ${causes.collect {
+                        it.upstreamProject
+                    }}"
 
                     if (!causes.any {
                         it.upstreamProject == 'multi-environment-infrastructure'
