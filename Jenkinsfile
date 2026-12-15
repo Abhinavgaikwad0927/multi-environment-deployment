@@ -70,6 +70,7 @@ pipeline {
                     }
 
                     env.APP_VERSION = params.APP_VERSION
+                    env.TF_INIT_CACHE_DIR = "${pwd()}/.tf-init-cache-${BUILD_NUMBER}" 
 
                     env.GIT_COMMIT_SHORT = sh(
                         script: 'git rev-parse --short HEAD',
@@ -545,6 +546,8 @@ stage('Verify Production') {
     post {
         always {
             sh '''
+                rm -rf ".tf-init-cache-$BUILD_NUMBER"
+
                 if [ -n "$TEST_CONTAINER" ]; then
                     docker rm -f "$TEST_CONTAINER" || true
                 fi

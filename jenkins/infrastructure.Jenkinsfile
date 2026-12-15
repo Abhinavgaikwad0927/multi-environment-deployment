@@ -12,7 +12,14 @@ pipeline {
     parameters {
         choice(
             name: 'ACTION',
-            choices: ['STATUS', 'DEPLOY', 'DESTROY'],
+            choices: [
+                'STATUS',
+                'DEPLOY',
+                'DEPLOY_APP',
+                'DEPLOY_INFRA',
+                'UPDATE_MONITORING',
+                'DESTROY'
+            ],
             description: 'Infrastructure lifecycle operation'
         )
 
@@ -72,7 +79,7 @@ pipeline {
         stage('Validate Parameters') {
             steps {
                 script {
-                    if (params.ACTION == 'DEPLOY' &&
+                    if (params.ACTION in ['DEPLOY', 'DEPLOY_APP'] &&
                         !(params.APP_VERSION ==~ /^v[0-9]+\.[0-9]+\.[0-9]+$/)) {
                         error('Invalid application version')
                     }
@@ -81,6 +88,18 @@ pipeline {
                         params.DESTROY_CONFIRMATION != 'DESTROY') {
                         error('Destruction confirmation is required')
                     }
+
+                    if (params.ACTION in ['DEPLOY_APP', 'DEPLOY_INFRA'] &&
+                        params.TARGET_ENVIRONMENT == 'MONITORING') {
+                        error('Select ALL, DEV, QA or PROD')
+                    }
+
+                    if (params.ACTION == 'UPDATE_MONITORING' &&
+                        params.TARGET_ENVIRONMENT != 'MONITORING') {
+                        error('Select MONITORING for UPDATE_MONITORING')
+                    }
+
+                    env.TF_INIT_CACHE_DIR = "${pwd()}/.tf-init-cache-${BUILD_NUMBER}"
 
                     env.APP_TARGETS =
                         params.TARGET_ENVIRONMENT == 'ALL' ?
@@ -123,7 +142,7 @@ pipeline {
 
         stage('Prepare Ansible') {
             when {
-                expression { params.ACTION != 'STATUS' }
+                expression { !(params.ACTION in ['STATUS', 'DEPLOY_APP']) }
             }
 
             steps {
@@ -158,7 +177,7 @@ pipeline {
 
         stage('Provision Application Infrastructure') {
             when {
-                expression { params.ACTION == 'DEPLOY' &&
+                expression { params.ACTION in ['DEPLOY', 'DEPLOY_INFRA'] &&
                     params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
@@ -174,17 +193,29 @@ pipeline {
                 }
 
                 sh '''
+                    bash scripts/terraform-init.sh shared
+
+                    pids=""
+                    failed=0
+
                     for target in $APP_TARGETS; do
-                        bash scripts/infrastructure-lifecycle.sh \
-                            DEPLOY "$target" || exit 1
+                        bash scripts/infrastructure-lifecycle.sh \\
+                            DEPLOY "$target" &
+                        pids="$pids $!"
                     done
+
+                    for pid in $pids; do
+                        wait "$pid" || failed=1
+                    done
+
+                    [ "$failed" -eq 0 ]
                 '''
             }
         }
 
         stage('Configure Application Servers') {
             when {
-                expression { params.ACTION == 'DEPLOY' &&
+                expression { params.ACTION in ['DEPLOY', 'DEPLOY_INFRA'] &&
                     params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
@@ -192,17 +223,29 @@ pipeline {
                 sh '''
                     . .venv/bin/activate
 
+                    bash scripts/terraform-init.sh shared
+
+                    pids=""
+                    failed=0
+
                     for target in $APP_TARGETS; do
-                        bash scripts/infrastructure-lifecycle.sh \
-                            CONFIGURE "$target" || exit 1
+                        bash scripts/infrastructure-lifecycle.sh \\
+                            CONFIGURE "$target" &
+                        pids="$pids $!"
                     done
+
+                    for pid in $pids; do
+                        wait "$pid" || failed=1
+                    done
+
+                    [ "$failed" -eq 0 ]
                 '''
             }
         }
 
         stage('Application CI/CD') {
             when {
-                expression { params.ACTION == 'DEPLOY' &&
+                expression { params.ACTION in ['DEPLOY', 'DEPLOY_APP'] &&
                     params.TARGET_ENVIRONMENT != 'MONITORING' }
             }
 
@@ -225,7 +268,7 @@ pipeline {
 
         stage('Discover Monitoring Status') {
             when {
-                expression { params.ACTION != 'STATUS' }
+                expression { !(params.ACTION in ['STATUS', 'DEPLOY_APP']) }
             }
             steps {
                 script {
@@ -240,7 +283,7 @@ pipeline {
         stage('Provision Monitoring') {
             when {
                 expression {
-                    params.ACTION == 'DEPLOY' &&
+                    params.ACTION in ['DEPLOY', 'UPDATE_MONITORING'] &&
                     (params.ENABLE_MONITORING ||
                      params.TARGET_ENVIRONMENT == 'MONITORING' ||
                      env.MONITORING_ACTIVE == 'true')
@@ -274,7 +317,7 @@ pipeline {
         stage('Deploy Monitoring Stack') {
             when {
                 expression {
-                    params.ACTION == 'DEPLOY' &&
+                    params.ACTION in ['DEPLOY', 'UPDATE_MONITORING'] &&
                     (params.ENABLE_MONITORING ||
                      params.TARGET_ENVIRONMENT == 'MONITORING' ||
                      env.MONITORING_ACTIVE == 'true')
@@ -294,10 +337,24 @@ pipeline {
 
                     ACTIVE=$(bash scripts/active-environments.sh applications)
 
+                    bash scripts/terraform-init.sh shared
+
+                    pids=""
+                    failed=0
+
                     for target in $ACTIVE; do
-                        bash scripts/infrastructure-lifecycle.sh \
-                            MONITOR "$target" || exit 1
+                        bash scripts/infrastructure-lifecycle.sh \\
+                            MONITOR "$target" &
+                        pids="$pids $!"
                     done
+
+                    for pid in $pids; do
+                        wait "$pid" || failed=1
+                    done
+
+                    [ "$failed" -eq 0 ]
+
+                    set -e
 
                     bash scripts/infrastructure-lifecycle.sh \
                         MONITOR monitoring
@@ -330,7 +387,7 @@ pipeline {
         stage('Display Monitoring URLs') {
             when {
                 expression {
-                    params.ACTION == 'DEPLOY' &&
+                    params.ACTION in ['DEPLOY', 'UPDATE_MONITORING'] &&
                     (params.ENABLE_MONITORING ||
                      params.TARGET_ENVIRONMENT == 'MONITORING' ||
                      env.MONITORING_ACTIVE == 'true')
@@ -419,6 +476,8 @@ pipeline {
     post {
         always {
             sh '''
+                rm -rf ".tf-init-cache-$BUILD_NUMBER"
+
                 for target in dev qa prod monitoring; do
                     rm -f "terraform/environments/$target/lifecycle-destroy.tfplan"
                 done
