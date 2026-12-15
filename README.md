@@ -680,14 +680,10 @@ The project has been exercised through:
 
 ## Additional Documentation
 
-- [Architecture](docs/architecture.md)
 - [Remote Backend](docs/remote-backend.md)
 - [EC2 Bootstrap](docs/ec2-bootstrap.md)
 - [Configuration Management](docs/configuration-management.md)
 - [Infrastructure Discovery](docs/infrastructure-discovery.md)
-- [Deployment Guide](docs/deployment-guide.md)
-- [Rollback Guide](docs/rollback-guide.md)
-- [Troubleshooting](docs/troubleshooting.md)
 
 ## Project Limitations
 
